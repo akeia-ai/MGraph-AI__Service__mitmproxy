@@ -147,6 +147,7 @@ All endpoints require the API key header (`x-api-key` by default).
 | `FAST_API__AUTH__API_KEY__NAME` | Header name for the API key | Yes | — |
 | `FAST_API__AUTH__API_KEY__VALUE` | API key value | Yes | — |
 | `CACHE__SERVICE__BUCKET_NAME` | S3 bucket for cache + inject scripts | For `inject` | — |
+| `AKEIA_INJECT_NAMESPACE` | Cache namespace for inject script reads; empty/unset keeps the default | No | `wcf-results` |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_DEFAULT_REGION` | AWS creds for S3 | For `inject` | — |
 | `AUTH__SERVICE__AWS__COMPREHEND__*` | Comprehend proxy for sentiment modes | For `xxx-negative` | — |
 | `AWS_REGION` | **Triggers Lambda mode** — do not set for local/Docker runs | No | — |
@@ -154,6 +155,14 @@ All endpoints require the API key header (`x-api-key` by default).
 > ⚠️ Use `AWS_DEFAULT_REGION`, **not** `AWS_REGION`, for local/Docker runs:
 > the presence of `AWS_REGION` makes `lambda_handler.py` try to load AWS Lambda
 > dependency layers.
+
+### Automated onboarding namespace branch
+
+- **Single branch:** `feature/automated-onboarding-step-functions`. Do not create a second namespace branch.
+- `Schema__Cache__Config` reads optional `AKEIA_INJECT_NAMESPACE` at construction. Unset or empty keeps the existing default `wcf-results`; set `AKEIA_INJECT_NAMESPACE=onboarding-staging` to select staging. An explicitly supplied `namespace=` still takes precedence.
+- **Test evidence (2026-12-07):** `env -u AKEIA_INJECT_NAMESPACE ./venv/bin/python -m pytest -q tests/unit/service/cache/schemas/test_Schema__Cache__Config.py tests/unit/service/proxy/inject/test_Proxy__Inject__Service.py` → **8 passed** (unset/set namespace tests plus all existing inject unit tests).
+- **Local service evidence:** a local uvicorn run with `AKEIA_INJECT_NAMESPACE=onboarding-staging` returned `"namespace":"onboarding-staging"` from `GET /cache/config`; the same local run with the variable unset returned `"namespace":"wcf-results"`. No AWS credentials, production traffic or deployments were used.
+- **PR policy:** no PR is open yet. Task 18 opens the single PR after Tasks 10–16 are proven; the upstream owner merges it.
 
 The interceptor side (inside the mitmproxy container) reads
 `FASTAPI_BASE_URL`, `FASTAPI_API_KEY_NAME`, `FASTAPI_API_KEY_VALUE`.
